@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>¿Quién es más? — Navidad en familia</title>
+<style>
+:root{--green:#174b37;--red:#b52d3b;--cream:#fffaf0;--gold:#e8c879}
+*{box-sizing:border-box}
+body{margin:0;padding:22px 15px;min-height:100vh;background:linear-gradient(145deg,#102d25,#1b563d);color:#fff;font-family:system-ui,-apple-system,Arial,sans-serif;text-align:center}
+header{max-width:520px;margin:0 auto}
+h1{font-size:clamp(1.9rem,7.5vw,2.8rem);margin:6px 0}
+.sub{color:#f5e7c8;margin:4px 0 0}
+.card{max-width:520px;margin:20px auto;background:var(--cream);color:#263b30;border-radius:25px;padding:22px 18px;box-shadow:0 12px 35px #0005}
+button{border:0;border-radius:14px;padding:13px 15px;font-size:15px;font-weight:700;cursor:pointer;transition:transform .08s,opacity .15s}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.cats{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-bottom:12px}
+.cats button{background:#e8eadc;color:#264331;padding:9px 12px;font-size:13px}
+.cats button.active{background:var(--red);color:white}
+.main{background:var(--red);color:white;width:100%;margin-top:12px}
+.secondary{background:#e4eadf;color:#264331;width:100%;margin-top:9px}
+#question,#questionPlayer{font-size:clamp(1.35rem,5.5vw,1.9rem);line-height:1.35;min-height:125px;display:flex;align-items:center;justify-content:center;font-weight:700;padding:10px 6px}
+.row{display:flex;gap:8px}
+.row button{flex:1}
+.pill{background:#e8eadc;color:#264331;padding:6px 11px;border-radius:99px;font-size:12px;font-weight:700}
+input{width:100%;padding:12px;border:1px solid #cbd5c9;border-radius:12px;font-size:16px;margin:8px 0}
+.names-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(125px,1fr));gap:9px;margin:12px 0}
+.vote-btn{background:#fff;border:2px solid #cbd5c9;color:#263b30;padding:14px 8px;border-radius:14px;font-size:15px;font-weight:700;word-break:break-word}
+.vote-btn:hover{border-color:var(--green)}
+.vote-btn.selected{background:var(--green);border-color:var(--green);color:#fff}
+.vote-btn:disabled{opacity:.7;cursor:default}
+.bar-wrap{text-align:left;margin:8px 0}
+.bar-label{display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:3px}
+.bar-bg{background:#e5e5dc;border-radius:99px;height:14px;overflow:hidden}
+.bar-fill{background:var(--red);height:100%;border-radius:99px;transition:width .35s ease}
+.status{font-size:13px;color:#5a6b60;margin:8px 0}
+.room-badge{background:#174b37;color:#f5e7c8;padding:6px 12px;border-radius:99px;font-size:12px;font-weight:700;display:inline-block}
+.hidden{display:none}
+.dice{display:inline-block;font-size:38px;margin:6px 0}
+.spin{animation:spin .45s ease}
+@keyframes spin{0%{transform:rotate(0deg) scale(1)}50%{transform:rotate(180deg) scale(1.2)}100%{transform:rotate(360deg) scale(1)}}
+.setup-chip{display:inline-flex;align-items:center;gap:6px;background:#e8eadc;color:#264331;padding:6px 10px;border-radius:99px;font-size:13px;margin:4px}
+.setup-chip button{padding:0 4px;background:none;color:var(--red);font-size:14px;line-height:1}
+footer{font-size:13px;color:#f5e7c8;margin:24px auto}
+.err{color:#b52d3b;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <div style="font-size:44px">🎄🎅🏻🎁</div>
+  <h1>¿QUIÉN ES MÁS...?</h1>
+  <p class="sub">Navidad en familia ❤️ · Votación en vivo</p>
+</header>
+
+<main class="card">
+  <!-- PANTALLA DE INICIO / UNIRSE O CREAR SALA -->
+  <section id="lobby">
+    <h2>🎁 Entrar al juego</h2>
+    <input id="playerName" placeholder="Tu nombre (ej. Juan)" maxlength="24" autocomplete="given-name">
+    <button class="main" id="createBtn" onclick="createRoom()">Crear sala (soy el anfitrión)</button>
+    <div style="margin:14px 0 6px;font-size:13px;color:#5a6b60;font-weight:700">— O ÚNETE A UNA SALA —</div>
+    <div class="row">
+      <input id="roomCodeInput" placeholder="Código (ej. 1234)" maxlength="6" inputmode="numeric" style="margin:0;text-align:center">
+      <button class="secondary" id="joinBtn" style="margin:0;flex:0.8" onclick="joinRoom()">Unirme</button>
+    </div>
+    <p id="lobbyStatus" class="status" aria-live="polite"></p>
+  </section>
+
+  <!-- PANTALLA DE JUEGO -->
+  <section id="game" class="hidden">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <span class="room-badge" id="roomBadge">Sala: ----</span>
+      <span class="pill" id="count">0 preguntas</span>
+    </div>
+
+    <!-- Controles solo para anfitrión -->
+    <div id="hostControls" class="hidden">
+      <div class="cats" id="cats"></div>
+      <div id="diceIcon" class="dice">🎁</div>
+      <div id="question">¡Presiona el botón para sacar pregunta!</div>
+      <button class="main" onclick="draw()">🎲 SACAR PREGUNTA</button>
+      <div class="row" style="margin-top:8px">
+        <button class="secondary" style="margin:0" onclick="revealVotes()">👀 Ver votos</button>
+        <button class="secondary" style="margin:0" onclick="resetVotes()">🔄 Nueva votación</button>
+      </div>
+      <details style="margin-top:12px;text-align:left">
+        <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#264331">Editar participantes (<span id="pCount">0</span>)</summary>
+        <div class="row" style="margin-top:6px">
+          <input id="extraName" placeholder="Agregar nombre" maxlength="24" style="margin:0">
+          <button class="secondary" style="margin:0;flex:0.5" onclick="addParticipant()">+</button>
+        </div>
+        <div id="participantsList" style="margin-top:6px"></div>
+      </details>
+    </div>
+
+    <!-- Vista para jugadores -->
+    <div id="playerView" class="hidden">
+      <div id="diceIconPlayer" class="dice">🎁</div>
+      <div id="questionPlayer">Esperando la pregunta del anfitrión...</div>
+    </div>
+
+    <!-- Zona de votación simultánea -->
+    <div id="votingArea" style="margin-top:18px;border-top:1px solid #e5e5dc;padding-top:14px">
+      <h3 style="margin:4px 0">👇 Vota en secreto</h3>
+      <div id="voteStatus" class="status">0 votos recibidos</div>
+      <div id="namesGrid" class="names-grid"></div>
+    </div>
+
+    <!-- Resultados -->
+    <div id="resultsArea" class="hidden" style="margin-top:16px;border-top:1px solid #e5e5dc;padding-top:12px">
+      <h3 style="margin:4px 0 10px">📊 Resultados</h3>
+      <div id="resultsBars"></div>
+    </div>
+  </section>
+</main>
+
+<footer>Hecho con ❤️ para una Navidad inolvidable</footer>
+
+<!-- PeerJS para sincronizar celulares en tiempo real -->
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const data = {
+  "😂 Graciosas": [
+    "¿Quién es más probable que se quede dormido en plena fiesta?",
+    "¿Quién es más chismoso de la familia?",
+    "¿Quién llega tarde a todo?",
+    "¿Quién se ríe hasta de lo que no debe?",
+    "¿Quién es más dramático?",
+    "¿Quién se gasta toda la plata en diciembre?",
+    "¿Quién habla más y escucha menos?",
+    "¿Quién es más exagerado contando historias?",
+    "¿Quién tiene menos paciencia?",
+    "¿Quién es más probable que se emborrache primero?"
+  ],
+  "👀 Polémicas": [
+    "¿Quién tiene el ego más grande?",
+    "¿Quién es más probable que tenga un secreto que nadie conoce?",
+    "¿Quién es más metido en conversaciones ajenas?",
+    "¿Quién se inventa excusas para no salir?",
+    "¿Quién es más enamoradizo?",
+    "¿Quién volvería con su ex?",
+    "¿Quién es más celoso?",
+    "¿Quién cuenta algo que le pidieron guardar?",
+    "¿Quién es más difícil de engañar?"
+  ],
+  "😏 Atrevidas": [
+    "¿Quién tiene más pretendientes?",
+    "¿Quién ha besado a alguien y no lo cuenta?",
+    "¿Quién coquetea sin darse cuenta?",
+    "¿Quién se enamora en vacaciones?",
+    "¿Quién tiene más ex?",
+    "¿Quién manda un mensaje y después se arrepiente?"
+  ],
+  "🎄 Navidad": [
+    "¿Quién se come las sobras antes del desayuno?",
+    "¿Quién se roba los regalos de los demás?",
+    "¿Quién se duerme antes de las 12?",
+    "¿Quién baila toda la noche?",
+    "¿Quién arma una discusión por una bobada?",
+    "¿Quién llora con un regalo?",
+    "¿Quién repite plato cinco veces?",
+    "¿Quién desaparece cuando toca lavar los platos?",
+    "¿Quién se toma 100 fotos?",
+    "¿Quién termina cantando karaoke?"
+  ],
+  "❤️ Tiernas": [
+    "¿Quién tiene el corazón más grande?",
+    "¿Quién es el más cariñoso?",
+    "¿Quién ayuda a todos sin pedir nada?",
+    "¿Quién organizaría otra Navidad?",
+    "¿Quién siempre está pendiente de la familia?",
+    "¿Quién da los mejores abrazos?",
+    "¿Quién reúne a todos cuando están lejos?"
+  ],
+  "🏆 Premios": [
+    "¿Quién es el más divertido?",
+    "¿Quién es el más inteligente?",
+    "¿Quién es el más trabajador?",
+    "¿Quién es el más fiestero?",
+    "¿Quién es el más sabio?",
+    "¿Quién es el personaje principal de esta familia?",
+    "¿Quién terminará siendo millonario?"
+  ]
+};
+
+// Configuración ICE con servidores STUN públicos para mejorar conexión entre celulares
+const PEER_CONFIG = {
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' }
+    ]
+  }
+};
+
+let category = Object.keys(data)[0];
+let used = {};
+let played = 0;
+
+let isHost = false;
+let peer = null;
+let connections = [];
+let hostConn = null;
+let myName = "";
+let roomCode = "";
+let myVote = null;
+let connectTimer = null;
+
+// Estado compartido
+let state = {
+  question: "¡Presiona el botón para sacar pregunta!",
+  played: 0,
+  participants: [],
+  votes: {},
+  revealed: false
+};
+
+// Leer código automático desde ?room=XXXX si vienen de un QR
+(function readUrlRoom() {
+  const params = new URLSearchParams(window.location.search);
+  const r = params.get('room');
+  if (r) {
+    document.getElementById('roomCodeInput').value = r.replace(/\D/g, '').slice(0, 4);
+    document.getElementById('playerName').focus();
+  }
+})();
+
+// Renderizar categorías para el anfitrión
+const catsEl = document.getElementById('cats');
+Object.keys(data).forEach((c, i) => {
+  const b = document.createElement('button');
+  b.textContent = c;
+  b.onclick = () => selectCategory(c, b);
+  catsEl.appendChild(b);
+  if (i === 0) b.classList.add('active');
+});
+
+function selectCategory(c, b) {
+  category = c;
+  document.querySelectorAll('.cats button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+}
+
+function animateDice(el) {
+  el.classList.remove('spin');
+  void el.offsetWidth;
+  el.classList.add('spin');
+}
+
+function genCode() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function setLobbyStatus(msg, isError = false) {
+  const el = document.getElementById('lobbyStatus');
+  el.textContent = msg;
+  el.className = 'status' + (isError ? ' err' : '');
+}
+
+function cleanupPeer() {
+  if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+  connections = [];
+  hostConn = null;
+}
+
+function uniqueName(base) {
+  let name = base.trim();
+  if (!state.participants.includes(name)) return name;
+  let n = 2;
+  while (state.participants.includes(name + ' ' + n)) n++;
+  return name + ' ' + n;
+}
+
+function createRoom(retries = 0) {
+  const name = document.getElementById('playerName').value.trim();
+  if (!name) { setLobbyStatus('Escribe tu nombre primero 😊', true); return; }
+
+  cleanupPeer();
+  myName = name;
+  isHost = true;
+  roomCode = genCode();
+  setLobbyStatus('Creando sala...');
+
+  peer = new Peer('navidad-qem-' + roomCode, PEER_CONFIG);
+
+  peer.on('open', () => {
+    state.participants = [myName];
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('game').classList.remove('hidden');
+    document.getElementById('hostControls').classList.remove('hidden');
+    document.getElementById('roomBadge').textContent = 'Sala: ' + roomCode;
+    renderState();
+  });
+
+  peer.on('connection', conn => {
+    connections.push(conn);
+    conn.on('open', () => {
+      conn.send({ type: 'state', state });
+    });
+    conn.on('data', msg => handleHostMessage(conn, msg));
+    conn.on('close', () => {
+      connections = connections.filter(c => c !== conn);
+    });
+  });
+
+  peer.on('error', err => {
+    if (err.type === 'unavailable-id' && retries < 5) {
+      createRoom(retries + 1);
+      return;
+    }
+    setLobbyStatus('No se pudo crear la sala (' + (err.type || 'red') + '). Reintenta.', true);
+  });
+}
+
+function joinRoom() {
+  const name = document.getElementById('playerName').value.trim();
+  const code = document.getElementById('roomCodeInput').value.replace(/\D/g, '');
+  if (!name) { setLobbyStatus('Escribe tu nombre primero 😊', true); return; }
+  if (code.length < 4) { setLobbyStatus('Escribe el código de 4 dígitos.', true); return; }
+
+  cleanupPeer();
+  myName = name;
+  roomCode = code;
+  isHost = false;
+  setLobbyStatus('Conectando a la sala ' + code + '...');
+
+  peer = new Peer(PEER_CONFIG);
+
+  connectTimer = setTimeout(() => {
+    if (!hostConn || !hostConn.open) {
+      setLobbyStatus('Tardó demasiado en conectar. Revisa que el anfitrión tenga la sala abierta o cambia entre Wi-Fi y datos.', true);
+      cleanupPeer();
+    }
+  }, 12000);
+
+  peer.on('open', () => {
+    hostConn = peer.connect('navidad-qem-' + roomCode, { reliable: true });
+
+    hostConn.on('open', () => {
+      if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+      hostConn.send({ type: 'join', name: myName });
+      document.getElementById('lobby').classList.add('hidden');
+      document.getElementById('game').classList.remove('hidden');
+      document.getElementById('playerView').classList.remove('hidden');
+      document.getElementById('roomBadge').textContent = 'Sala: ' + roomCode;
+    });
+
+    hostConn.on('data', msg => {
+      if (msg.type === 'assignedName' && msg.name) {
+        myName = msg.name;
+      } else if (msg.type === 'state') {
+        const prevQ = state.question;
+        state = msg.state;
+        if (state.question !== prevQ) {
+          myVote = null;
+          animateDice(document.getElementById('diceIconPlayer'));
+        }
+        renderState();
+      }
+    });
+
+    hostConn.on('close', () => {
+      document.getElementById('voteStatus').textContent = 'Se desconectó la sala. Recarga para volver a entrar.';
+    });
+
+    hostConn.on('error', () => {
+      setLobbyStatus('Error de conexión con el anfitrión.', true);
+    });
+  });
+
+  peer.on('error', err => {
+    if (connectTimer) { clearTimeout(connectTimer); connectTimer = null; }
+    if (err.type === 'peer-unavailable') {
+      setLobbyStatus('No se encontró la sala ' + code + '. Verifica el código o que el anfitrión no haya cerrado la página.', true);
+    } else {
+      setLobbyStatus('Error al conectar (' + (err.type || 'red') + '). Prueba con otra red o sin VPN.', true);
+    }
+  });
+}
+
+function handleHostMessage(conn, msg) {
+  if (msg.type === 'join' && msg.name) {
+    const finalName = uniqueName(msg.name);
+    state.participants.push(finalName);
+    if (finalName !== msg.name) {
+      conn.send({ type: 'assignedName', name: finalName });
+    }
+    broadcastState();
+  } else if (msg.type === 'vote' && msg.voter && msg.target) {
+    if (!state.revealed) {
+      state.votes[msg.voter] = msg.target;
+      broadcastState();
+    }
+  }
+}
+
+function broadcastState() {
+  renderState();
+  connections.forEach(c => {
+    if (c.open) c.send({ type: 'state', state });
+  });
+}
+
+function draw() {
+  let available = data[category].map((_, i) => i).filter(i => !used[category + i]);
+  if (!available.length) {
+    used = {};
+    available = data[category].map((_, i) => i);
+  }
+  const idx = available[Math.floor(Math.random() * available.length)];
+  used[category + idx] = true;
+  played++;
+  myVote = null;
+  state.question = data[category][idx];
+  state.played = played;
+  state.votes = {};
+  state.revealed = false;
+  animateDice(document.getElementById('diceIcon'));
+  broadcastState();
+}
+
+function addParticipant() {
+  const input = document.getElementById('extraName');
+  const n = input.value.trim();
+  if (!n) return;
+  if (!state.participants.includes(n)) {
+    state.participants.push(n);
+    broadcastState();
+  }
+  input.value = '';
+}
+
+function removeParticipant(n) {
+  state.participants = state.participants.filter(x => x !== n);
+  delete state.votes[n];
+  broadcastState();
+}
+
+function castVote(target) {
+  if (state.revealed) return;
+  myVote = target;
+  if (isHost) {
+    state.votes[myName] = target;
+    broadcastState();
+  } else if (hostConn && hostConn.open) {
+    hostConn.send({ type: 'vote', voter: myName, target });
+    renderState();
+  }
+}
+
+function revealVotes() {
+  state.revealed = true;
+  broadcastState();
+}
+
+function resetVotes() {
+  myVote = null;
+  state.votes = {};
+  state.revealed = false;
+  broadcastState();
+}
+
+function renderState() {
+  document.getElementById('count').textContent = state.played + (state.played === 1 ? ' pregunta' : ' preguntas');
+  document.getElementById('question').textContent = state.question;
+  document.getElementById('questionPlayer').textContent = state.question;
+
+  const totalVotes = Object.keys(state.votes).length;
+  const totalP = state.participants.length;
+  document.getElementById('voteStatus').textContent =
+    state.revealed
+      ? 'Votación cerrada (' + totalVotes + ' votos)'
+      : totalVotes + ' de ' + totalP + ' votos recibidos';
+
+  if (isHost) {
+    document.getElementById('pCount').textContent = totalP;
+    const pList = document.getElementById('participantsList');
+    pList.innerHTML = '';
+    state.participants.forEach(p => {
+      const chip = document.createElement('span');
+      chip.className = 'setup-chip';
+      chip.textContent = p + ' ';
+      const del = document.createElement('button');
+      del.textContent = '×';
+      del.onclick = () => removeParticipant(p);
+      chip.appendChild(del);
+      pList.appendChild(chip);
+    });
+  }
+
+  const grid = document.getElementById('namesGrid');
+  grid.innerHTML = '';
+  state.participants.forEach(p => {
+    const b = document.createElement('button');
+    b.className = 'vote-btn' + (myVote === p ? ' selected' : '');
+    b.textContent = p;
+    b.disabled = state.revealed;
+    b.onclick = () => castVote(p);
+    grid.appendChild(b);
+  });
+
+  const resArea = document.getElementById('resultsArea');
+  const bars = document.getElementById('resultsBars');
+  if (state.revealed) {
+    resArea.classList.remove('hidden');
+    bars.innerHTML = '';
+    const tally = {};
+    state.participants.forEach(p => tally[p] = 0);
+    Object.values(state.votes).forEach(t => {
+      tally[t] = (tally[t] || 0) + 1;
+    });
+    const sorted = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+    sorted.forEach(([name, count]) => {
+      const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+      const wrap = document.createElement('div');
+      wrap.className = 'bar-wrap';
+      wrap.innerHTML = `<div class="bar-label"><span>${name}</span><span>${count} voto${count === 1 ? '' : 's'} (${pct}%)</span></div>
+                        <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>`;
+      bars.appendChild(wrap);
+    });
+  } else {
+    resArea.classList.add('hidden');
+  }
+}
+</script>
+</body>
+</html>
